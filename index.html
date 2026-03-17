@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Talent Readiness Benchmark</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Inter, sans-serif;
+            background: #0b1a2a;
+            color: white;
+            overflow: hidden;
+        }
+
+        .screen {
+            display: none;
+            height: 100vh;
+            padding: 40px;
+            box-sizing: border-box;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            text-align: center;
+        }
+
+        .active {
+            display: flex;
+        }
+
+        h1 {
+            font-size: 30px;
+            margin-bottom: 10px;
+        }
+
+        p {
+            opacity: 0.8;
+            max-width: 500px;
+        }
+
+        button {
+            width: 100%;
+            max-width: 420px;
+            padding: 18px;
+            margin-top: 15px;
+            border: none;
+            border-radius: 10px;
+            background: gold;
+            font-size: 18px;
+            cursor: pointer;
+            min-height: 48px;
+        }
+
+        input {
+            width: 100%;
+            max-width: 420px;
+            padding: 16px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border: none;
+            font-size: 16px;
+        }
+
+        .option {
+            width: 100%;
+            max-width: 500px;
+            padding: 22px;
+            margin: 10px 0;
+            background: #13263a;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 17px;
+        }
+
+        .progress {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 5px;
+            background: gold;
+            width: 0%;
+            transition: width .3s;
+        }
+
+        .loadingLine {
+            width: 0%;
+            height: 4px;
+            background: gold;
+            margin-top: 20px;
+            animation: load 2s linear forwards;
+        }
+
+        @keyframes load {
+            from {
+                width: 0
+            }
+
+            to {
+                width: 100%
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="progress" id="progress"></div>
+
+    <!-- SCREEN 1 -->
+    <div class="screen active" id="screen1">
+        <h1>Confidential AI Talent Readiness Benchmark</h1>
+        <p>How does your team compare to 450+ enterprise professionals? 60 seconds.</p>
+        <button onclick="go(2)">Begin Audit</button>
+    </div>
+
+    <!-- SCREEN 2 -->
+    <div class="screen" id="screen2">
+        <h1>Your Details</h1>
+
+        <input id="name" placeholder="Full Name">
+        <input id="company" placeholder="Company Name">
+        <input id="job" placeholder="Job Title">
+        <input id="email" placeholder="Email Address">
+
+        <button onclick="startBenchmark()">Start Benchmark</button>
+
+    </div>
+
+    <!-- QUIZ -->
+    <div class="screen" id="quizScreen">
+
+        <h1 id="questionText"></h1>
+        <div id="options"></div>
+
+    </div>
+
+    <!-- LOADING -->
+    <div class="screen" id="loadingScreen">
+        <h1>AUDIT COMPLETE</h1>
+        <div class="loadingLine"></div>
+    </div>
+
+    <!-- RESULT -->
+    <div class="screen" id="resultScreen">
+
+        <h1>AUDIT COMPLETE</h1>
+        <h2 id="result"></h2>
+
+        <p>
+            Book a confidential 15-minute debrief with our CEO to review your full results and
+            see how you compare to the industry benchmark.
+        </p>
+
+        <button onclick="book()">Book Debrief</button>
+        <button onclick="resetApp()">Done</button>
+
+    </div>
+
+    <script>
+
+        document.addEventListener("DOMContentLoaded", () => {
+
+            const SUPABASE_URL = "https://tutvwuxutqfmkxkkuxva.supabase.co"
+            const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR1dHZ3dXh1dHFmbWt4a2t1eHZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3Mzk4ODAsImV4cCI6MjA4OTMxNTg4MH0.8wy_AxvGYG6QLjGmuq9yPMwcIs66jTl2F4H8EyaFMYI"
+
+            const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+
+            let state = {
+                question: 0,
+                answers: [],
+                score: 0,
+                lead: {}
+            }
+
+            const questions = [
+
+                {
+                    text: "How is your organisation currently using AI?",
+                    options: [
+                        ["We haven't started exploring AI yet", 1],
+                        ["We're experimenting with a few tools informally", 2],
+                        ["We have specific AI projects in production", 3],
+                        ["AI is embedded across multiple business functions", 4]
+                    ]
+                },
+
+                {
+                    text: "What percentage of your IT team could explain how a large language model works?",
+                    options: [
+                        ["Less than 10%", 1],
+                        ["10-30%", 2],
+                        ["30-60%", 3],
+                        ["More than 60%", 4]
+                    ]
+                },
+
+                {
+                    text: "How does your organisation handle cybersecurity skills development?",
+                    options: [
+                        ["No formal training programme", 1],
+                        ["Ad hoc training when threats arise", 2],
+                        ["Annual certification programme for IT staff", 3],
+                        ["Continuous training with dedicated security certifications", 4]
+                    ]
+                },
+
+                {
+                    text: "How many of your IT staff hold current cloud certifications?",
+                    options: [
+                        ["None that I know of", 1],
+                        ["A few individuals have self-studied", 2],
+                        ["Structured certification programme", 3],
+                        ["Majority certified and recertified annually", 4]
+                    ]
+                },
+
+                {
+                    text: "If ransomware hit tonight, how confident is your response team?",
+                    options: [
+                        ["Not confident at all", 1],
+                        ["Plan exists but not tested", 2],
+                        ["Tabletop exercises done", 3],
+                        ["Regular simulations and live incidents handled", 4]
+                    ]
+                },
+
+                {
+                    text: "How is your organisation approaching AI governance?",
+                    options: [
+                        ["Not addressed yet", 1],
+                        ["Aware but no framework", 2],
+                        ["Draft policies", 3],
+                        ["Live governance framework", 4]
+                    ]
+                },
+
+                {
+                    text: "How would you describe IT team data literacy?",
+                    options: [
+                        ["Most staff can't query data", 1],
+                        ["Few specialists handle it", 2],
+                        ["Multiple staff use BI tools", 3],
+                        ["Data literacy across teams", 4]
+                    ]
+                },
+
+                {
+                    text: "When last did your organisation invest in tech upskilling for non-IT staff?",
+                    options: [
+                        ["Never", 1],
+                        ["More than 2 years ago", 2],
+                        ["Within last 12 months", 3],
+                        ["Ongoing digital literacy programme", 4]
+                    ]
+                }
+
+            ]
+
+            function go(n) {
+                document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"))
+                document.getElementById("screen" + n)?.classList.add("active")
+            }
+
+            window.go = go
+
+            window.startBenchmark = () => {
+
+                let name = document.getElementById("name").value
+                let email = document.getElementById("email").value
+                let company = document.getElementById("company").value
+                let job = document.getElementById("job").value
+
+                if (!name || !email || !company || !job) {
+                    alert("Please complete all fields")
+                    return
+                }
+
+                state.lead = { name, email, company, job_title: job }
+
+                document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"))
+                document.getElementById("quizScreen").classList.add("active")
+
+                renderQuestion()
+
+            }
+
+            function renderQuestion() {
+
+                let q = questions[state.question]
+
+                document.getElementById("questionText").innerText = q.text
+
+                let optionsDiv = document.getElementById("options")
+                optionsDiv.innerHTML = ""
+
+                q.options.forEach(o => {
+
+                    let div = document.createElement("div")
+                    div.className = "option"
+                    div.innerText = o[0]
+
+                    div.onclick = () => answer(o[1])
+
+                    optionsDiv.appendChild(div)
+
+                })
+
+                document.getElementById("progress").style.width = ((state.question + 1) / questions.length) * 100 + "%"
+
+            }
+
+            function answer(score) {
+
+                state.answers.push(score)
+                state.score += score
+                state.question++
+
+                if (state.question < questions.length) {
+                    renderQuestion()
+                } else {
+                    finish()
+                }
+
+            }
+
+            function category(score) {
+
+                if (score <= 14) return "Critical"
+                if (score <= 22) return "Below Average"
+                if (score <= 28) return "On Par"
+                return "Leading"
+
+            }
+
+            async function finish() {
+
+                document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"))
+                document.getElementById("loadingScreen").classList.add("active")
+
+                setTimeout(async () => {
+
+                    let cat = category(state.score)
+
+                    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"))
+                    document.getElementById("resultScreen").classList.add("active")
+
+                    document.getElementById("result").innerText = "Your organisation's AI readiness is: " + cat
+
+                    await saveLead(cat)
+
+                }, 2000)
+
+            }
+
+            async function saveLead(cat) {
+
+                let payload = {
+                    ...state.lead,
+                    answers: state.answers,
+                    total_score: state.score,
+                    score_category: cat,
+                    timestamp: new Date()
+                }
+
+                try {
+
+                    let { error } = await supabase
+                        .from("ai_audit_leads")
+                        .insert([payload])
+
+                    if (error) throw error
+
+                } catch {
+
+                    let q = JSON.parse(localStorage.getItem("offlineQueue") || "[]")
+                    q.push(payload)
+                    localStorage.setItem("offlineQueue", JSON.stringify(q))
+
+                }
+
+            }
+
+            window.book = () => {
+                window.open("https://calendly.com", "_blank")
+            }
+
+            window.resetApp = () => {
+                location.reload()
+            }
+
+            window.addEventListener("online", async () => {
+
+                let q = JSON.parse(localStorage.getItem("offlineQueue") || "[]")
+
+                for (let item of q) {
+                    await supabase.from("ai_audit_leads").insert([item])
+                }
+
+                localStorage.removeItem("offlineQueue")
+
+            })
+
+        })
+
+    </script>
+
+</body>
+
+</html>
